@@ -23,7 +23,7 @@ export default function AttendanceTrendChart({ data = [] }) {
             Weekly Attendance Trend
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            Daily average across Computer Science Semester 5 (sample baseline)
+            Live SQLite daily attendance across registered students
           </p>
         </div>
 
@@ -51,13 +51,13 @@ export default function AttendanceTrendChart({ data = [] }) {
       {/* Bar chart */}
       <div className="mt-6 flex flex-1 items-end gap-3 pt-2 sm:gap-5" role="img" aria-label="Bar chart showing daily attendance rate percentages">
         {data.map((item) => {
-          const isToday = item.day === 'Sat'
+          const isToday = Boolean(item.is_today)
           const isSelected = hoveredDay === item.day
-          const clampedHeight = Math.max(8, Math.min(100, item.rate))
+          const clampedHeight = item.marked > 0 ? Math.max(8, Math.min(100, item.rate)) : 4
 
           return (
             <button
-              key={item.day}
+              key={item.date || item.day}
               type="button"
               onMouseEnter={() => setHoveredDay(item.day)}
               onMouseLeave={() => setHoveredDay(null)}

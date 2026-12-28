@@ -4,6 +4,7 @@ __pycache__/
 *.py[cod]
 backend/database/*.db
 backend/database/*.db-journal
+backend/storage/
 backend/.env
 
 # Node / Vite

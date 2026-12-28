@@ -23,18 +23,23 @@ export default function DashboardPage({
 
   return (
     <div className="space-y-6">
-      {/* Subtle sample-data notice */}
+      {/* Live system notice */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200/70 bg-blue-50/60 px-4 py-3 text-xs text-blue-900">
         <p>
-          <span className="font-semibold">Initial setup active:</span> Dashboard metrics are loaded from SQLite sample data via Flask API. Face recognition and OpenCV camera capture are not implemented yet.
+          <span className="font-semibold">
+            {dashboard?.is_sample_data ? 'Ready for first scan:' : 'Live data active:'}
+          </span>{' '}
+          {dashboard?.is_sample_data
+            ? 'Register students, capture face samples, and start webcam scanning to log attendance automatically.'
+            : `Showing real-time SQLite attendance metrics for ${dashboard?.today_date || 'today'}.`}
         </p>
         <button
-          id="open-settings-overview-btn"
+          id="open-live-classroom-btn"
           type="button"
-          onClick={() => onNavigate('settings')}
+          onClick={() => onNavigate('live-session')}
           className="font-semibold text-blue-700 hover:underline whitespace-nowrap"
         >
-          View Architecture →
+          Open Live Classroom →
         </button>
       </div>
 
@@ -72,8 +77,8 @@ export default function DashboardPage({
           tone="warning"
         />
         <StatCard
-          label="Enrolled Seats"
-          value={kpis ? `${kpis.total_enrolled_seats}` : '—'}
+          label="Registered Students"
+          value={kpis ? `${kpis.total_students ?? kpis.total_enrolled_seats}` : '—'}
           helper={
             kpis
               ? `${kpis.face_profiles_ready} / ${kpis.sample_students_in_db} face profiles enrolled`

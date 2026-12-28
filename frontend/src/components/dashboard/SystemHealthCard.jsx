@@ -62,7 +62,23 @@ export default function SystemHealthCard({ health, loading, error }) {
             <ScanFace className="h-4 w-4 text-slate-400" />
             Face Recognition
           </span>
-          <StatusBadge variant="pending" label="Phase 2" />
+          <StatusBadge
+            variant={
+              health?.vision_module?.model_trained
+                ? 'online'
+                : health?.vision_module?.available
+                  ? 'active'
+                  : 'pending'
+            }
+            label={
+              health?.vision_module?.model_trained
+                ? `LBPH Ready (${health.vision_module.total_samples})`
+                : health?.vision_module?.available
+                  ? `OpenCV ${health.vision_module.opencv_version}`
+                  : 'Pending'
+            }
+            showDot
+          />
         </div>
       </div>
 

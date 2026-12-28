@@ -21,6 +21,11 @@ class Config:
         Path(raw_db_path) if Path(raw_db_path).is_absolute() else BASE_DIR / raw_db_path
     )
 
+    FACE_DATA_DIR = str(BASE_DIR / "storage" / "faces")
+    MODEL_PATH = str(BASE_DIR / "storage" / "models" / "lbph_model.yml")
+    TOKEN_TTL_HOURS = int(os.getenv("TOKEN_TTL_HOURS", "24"))
+    RECOGNITION_THRESHOLD = float(os.getenv("RECOGNITION_THRESHOLD", "85.0"))
+
     CORS_ORIGINS = [
         origin.strip()
         for origin in os.getenv(

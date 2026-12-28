@@ -14,10 +14,10 @@ export default function LiveSessionPanel({ session, onOpenLivePage }) {
             Active Classroom Session
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            Camera feed container ready for OpenCV pipeline
+            OpenCV Haar Cascade + LBPH recognition ready
           </p>
         </div>
-        <StatusBadge variant="pending" label="CV Pending" showDot />
+        <StatusBadge variant="online" label="AI Ready" showDot />
       </div>
 
       {/* Classroom image preview */}
@@ -30,8 +30,8 @@ export default function LiveSessionPanel({ session, onOpenLivePage }) {
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/15 to-transparent" />
 
         <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-md bg-slate-950/70 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-xs">
-          <Camera className="h-3.5 w-3.5 text-slate-300" />
-          <span>{session ? `${session.room_number} · Camera Standby` : 'No Active Camera'}</span>
+          <Camera className="h-3.5 w-3.5 text-emerald-400" />
+          <span>{session ? `${session.room_number} · Webcam Ready` : 'No Active Camera'}</span>
         </div>
 
         <div className="absolute right-4 bottom-4 left-4 flex flex-wrap items-end justify-between gap-2 text-white">
@@ -45,7 +45,7 @@ export default function LiveSessionPanel({ session, onOpenLivePage }) {
           </div>
           {session && (
             <span className="rounded-md bg-white/15 px-2.5 py-1 text-xs font-medium backdrop-blur-xs tabular-nums">
-              {session.present_count + session.late_count} / {session.total_students} marked
+              {session.present_count + session.late_count} marked
             </span>
           )}
         </div>
@@ -67,20 +67,20 @@ export default function LiveSessionPanel({ session, onOpenLivePage }) {
             </div>
             <div className="flex items-center gap-1.5 whitespace-nowrap">
               <Users className="h-4 w-4 shrink-0 text-slate-400" />
-              <span>{session.total_students} enrolled</span>
+              <span>{session.present_count} present · {session.late_count} late</span>
             </div>
           </div>
         ) : (
           <p className="text-xs text-slate-500">
-            Select a scheduled course once camera capture is configured.
+            Select a scheduled course in the Live Classroom scanner.
           </p>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 px-3.5 py-3">
           <div className="flex items-center gap-2.5">
-            <UserCheck className="h-4 w-4 shrink-0 text-slate-500" />
+            <UserCheck className="h-4 w-4 shrink-0 text-emerald-600" />
             <p className="text-xs text-slate-600">
-              Face recognition is disabled during initial setup.
+              Start webcam recognition to auto-mark attendance.
             </p>
           </div>
           <button
@@ -89,7 +89,7 @@ export default function LiveSessionPanel({ session, onOpenLivePage }) {
             onClick={onOpenLivePage}
             className="text-xs font-semibold text-blue-600 transition-colors hover:text-blue-700"
           >
-            View Setup Status →
+            Launch Scanner →
           </button>
         </div>
       </div>

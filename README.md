@@ -1,50 +1,25 @@
 # FaceAttend — AI-Based College Classroom Attendance Management System
 
-Initial full-stack project setup for **FaceAttend**, built with **React + Vite + Tailwind CSS v4** on the frontend and **Python Flask + SQLite** on the backend.
+Full-stack **Face Recognition Based Attendance Management System** built with **React 19 + Vite + Tailwind CSS v4** on the frontend, **Python Flask + SQLite** on the backend, and **OpenCV (Haar Cascade + LBPH)** for face detection and recognition.
 
-> **Current Phase:** Initial project setup only. Computer vision (OpenCV) and pretrained face recognition are scaffolded as future modules and **not implemented yet**.
+## Implemented Features
 
-## Folder Structure
+- **User Registration, Login & Logout:** Salted PBKDF2 password hashing (`werkzeug.security`) and SQLite-backed revocable Bearer tokens (`auth_tokens`). Logout immediately invalidates the token server-side.
+- **Admin Dashboard:** Live SQLite KPIs (attendance rate, present today, active classes, registered students), dynamic 6-day attendance trend chart, active classroom session card, today's schedule, real-time Flask/SQLite/OpenCV health diagnostics, and filterable recent attendance records.
+- **Student Registration & Management:** Full Create, Read, Update, Delete with validation, duplicate roll number/email protection, search, and department/semester/section filters.
+- **Student Face Capture & Registration:** Browser webcam capture (`getUserMedia`) + multi-photo upload fallback. OpenCV Haar Cascade detects faces, crops and normalizes them to 200×200 grayscale with histogram equalization, stores samples in `backend/storage/faces/`, and retrains the LBPH model automatically.
+- **Live Webcam Face Recognition:** Real-time browser webcam scanning with overlaid bounding boxes, confidence scores, photo upload fallback, and quick manual override marking.
+- **Automatic Attendance Marking & Duplicate-Day Prevention:** Automatically records recognized students with exact date and time. Enforces a SQLite `UNIQUE` index on `(student_id, session_id, attendance_date)` so the same student cannot be marked twice in the same session on the same day (`409 Conflict`).
+- **Attendance Records, Daily & Monthly Views:** Search/filter by student, roll number, course, status, exact date, or month; dedicated **Daily Roster View**; **Monthly Reports** with daily bar chart and `< 75%` low-attendance alerts; inline status edits; and **CSV Export**.
+- **Individual Student Attendance History:** Modal accessible from Students, Attendance Logs, and Reports showing per-student statistics, month filter, and chronological date/time records.
+- **Courses & Schedule Management:** View/create courses and update today's session statuses (`scheduled`, `active`, `completed`).
 
-```text
-faceattend/
-├── backend/
-│   ├── app.py                     # Flask app factory & server entry point
-│   ├── config.py                  # Environment & database configuration
-│   ├── requirements.txt           # Backend Python packages (+ commented CV deps)
-│   ├── .env.example
-│   ├── database/
-│   │   ├── __init__.py
-│   │   └── db.py                  # SQLite connection, schema creation & sample seed
-│   ├── routes/
-│   │   ├── __init__.py
-│   │   ├── health.py              # GET /api/health
-│   │   ├── dashboard.py           # GET /api/dashboard/summary
-│   │   └── students.py            # GET/POST/PUT/DELETE /api/students
-│   ├── services/
-│   │   ├── __init__.py
-│   │   ├── attendance_service.py  # SQLite dashboard aggregation queries
-│   │   └── student_service.py     # Student CRUD, validation & duplicate checks
-│   └── vision/
-│       └── __init__.py            # Placeholder for future OpenCV + face recognition
-└── frontend/
-    ├── index.html
-    ├── package.json
-    ├── vite.config.js             # Vite + @tailwindcss/vite + /api proxy
-    ├── .env.example
-    └── src/
-        ├── main.jsx
-        ├── index.css              # Tailwind CSS v4 @theme design tokens
-        ├── App.jsx                # Root app shell & live API wiring
-        ├── services/api.js        # Fetch client for Flask endpoints
-        ├── components/
-        │   ├── common/            # StatCard, StatusBadge
-        │   ├── layout/            # Sidebar, TopHeader
-        │   └── dashboard/         # TrendChart, LiveSessionPanel, Schedule, Table, HealthCard
-        └── pages/
-            ├── DashboardPage.jsx
-            └── PlaceholderPage.jsx
-```
+## Demo Credentials
+
+- **Email:** `admin@faceattend.edu`
+- **Password:** `Admin@123`
+
+(You can also click **Register** on the login page to create additional faculty or admin accounts.)
 
 ## Running Locally
 
@@ -53,7 +28,7 @@ faceattend/
 ```bash
 cd backend
 python3 -m venv venv
-source venv/bin/activate
+source venv/bin/activate   # On Windows: venv\Scripts\activate
 pip install -r requirements.txt
 python app.py
 ```
@@ -69,3 +44,8 @@ npm run dev
 ```
 
 Frontend runs at `http://localhost:5173` and proxies `/api/*` requests to `http://127.0.0.1:5000`.
+
+## Webcam & Hardware Notes
+
+- Browser webcam access (`navigator.mediaDevices.getUserMedia`) requires `http://localhost` (or `https://`) and user camera permission.
+- If no webcam is available on a device, both **Face Registration** and **Live Classroom** include an **Upload Photo** fallback so you can demonstrate and test every feature smoothly.

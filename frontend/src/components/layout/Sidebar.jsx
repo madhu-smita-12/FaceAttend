@@ -7,12 +7,13 @@ import {
   BarChart3,
   Settings,
   ScanFace,
+  LogOut,
   X,
 } from 'lucide-react'
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'live-session', label: 'Live Classroom', icon: Camera, badge: 'Phase 2' },
+  { id: 'live-session', label: 'Live Classroom', icon: Camera },
   { id: 'students', label: 'Students', icon: Users },
   { id: 'courses', label: 'Courses & Schedule', icon: BookOpen },
   { id: 'attendance', label: 'Attendance Logs', icon: ClipboardCheck },
@@ -20,7 +21,15 @@ const NAV_ITEMS = [
   { id: 'settings', label: 'Settings', icon: Settings },
 ]
 
-export default function Sidebar({ activePage, onSelectPage, isOpen, onClose, apiConnected }) {
+export default function Sidebar({
+  activePage,
+  onSelectPage,
+  isOpen,
+  onClose,
+  apiConnected,
+  user,
+  onLogout,
+}) {
   const handleSelect = (id) => {
     onSelectPage(id)
     onClose()
@@ -74,7 +83,7 @@ export default function Sidebar({ activePage, onSelectPage, isOpen, onClose, api
             Workspace
           </p>
           <ul className="space-y-1">
-            {NAV_ITEMS.map(({ id, label, icon: Icon, badge }) => {
+            {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
               const isActive = activePage === id
               return (
                 <li key={id}>
@@ -98,17 +107,6 @@ export default function Sidebar({ activePage, onSelectPage, isOpen, onClose, api
                       />
                       <span>{label}</span>
                     </span>
-                    {badge && (
-                      <span
-                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
-                          isActive
-                            ? 'bg-white/15 text-slate-100'
-                            : 'bg-slate-100 text-slate-500'
-                        }`}
-                      >
-                        {badge}
-                      </span>
-                    )}
                   </button>
                 </li>
               )
@@ -116,11 +114,11 @@ export default function Sidebar({ activePage, onSelectPage, isOpen, onClose, api
           </ul>
         </nav>
 
-        {/* Bottom environment summary */}
-        <div className="border-t border-slate-200/80 p-4">
+        {/* Bottom environment + user summary */}
+        <div className="space-y-3 border-t border-slate-200/80 p-4">
           <div className="rounded-lg bg-slate-50 p-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-700">Initial Setup</span>
+              <span className="text-xs font-semibold text-slate-700">System Status</span>
               <span
                 className={`h-2 w-2 rounded-full ${
                   apiConnected ? 'bg-emerald-500' : 'bg-amber-500'
@@ -130,10 +128,31 @@ export default function Sidebar({ activePage, onSelectPage, isOpen, onClose, api
             </div>
             <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
               {apiConnected
-                ? 'Flask API & SQLite connected. CV module ready for Phase 2.'
-                : 'Connecting to Flask backend at port 5000…'}
+                ? 'Flask API, SQLite & OpenCV ready.'
+                : 'Connecting to Flask backend…'}
             </p>
           </div>
+
+          {user && (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-white px-3 py-2">
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-slate-900">{user.full_name}</p>
+                <p className="truncate text-[10px] font-medium text-slate-500 capitalize">
+                  {user.role} · {user.department}
+                </p>
+              </div>
+              <button
+                id="sidebar-logout-btn"
+                type="button"
+                onClick={onLogout}
+                title="Logout"
+                className="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
+                aria-label="Logout"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
+          )}
         </div>
       </aside>
     </>

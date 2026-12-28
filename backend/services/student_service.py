@@ -32,6 +32,7 @@ class StudentNotFoundError(Exception):
 
 
 def _serialize_student(row: sqlite3.Row) -> dict:
+    keys = row.keys()
     return {
         "id": row["id"],
         "full_name": row["full_name"],
@@ -41,6 +42,7 @@ def _serialize_student(row: sqlite3.Row) -> dict:
         "semester": row["semester"],
         "section": row["section"],
         "face_registered": bool(row["face_registered"]),
+        "face_sample_count": int(row["face_sample_count"]) if "face_sample_count" in keys else 0,
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
     }
@@ -126,7 +128,8 @@ def list_students(
     try:
         query = """
             SELECT id, full_name, roll_number, email, department, semester, section,
-                   face_registered, created_at, updated_at
+                   face_registered, created_at, updated_at,
+                   (SELECT COUNT(*) FROM student_face_samples WHERE student_id = students.id) AS face_sample_count
             FROM students
             WHERE 1 = 1
         """

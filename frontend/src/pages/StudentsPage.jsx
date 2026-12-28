@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
+  Camera,
   GraduationCap,
+  History,
   Pencil,
   Plus,
   RefreshCw,
@@ -13,7 +15,9 @@ import AlertBanner from '../components/common/AlertBanner'
 import StatCard from '../components/common/StatCard'
 import StatusBadge from '../components/common/StatusBadge'
 import DeleteConfirmModal from '../components/students/DeleteConfirmModal'
+import FaceCaptureModal from '../components/students/FaceCaptureModal'
 import StudentFormModal from '../components/students/StudentFormModal'
+import StudentHistoryModal from '../components/students/StudentHistoryModal'
 import {
   createStudent,
   deleteStudent,
@@ -45,7 +49,7 @@ export default function StudentsPage({ onStudentsChanged }) {
   const [sectionFilter, setSectionFilter] = useState('all')
 
   const [loading, setLoading] = useState(true)
-  const [feedback, setFeedback] = useState(null) // { type: 'success' | 'error', message: string }
+  const [feedback, setFeedback] = useState(null)
 
   const [modalState, setModalState] = useState({
     open: false,
@@ -55,6 +59,8 @@ export default function StudentsPage({ onStudentsChanged }) {
   })
   const [studentToDelete, setStudentToDelete] = useState(null)
   const [deleting, setDeleting] = useState(false)
+  const [faceStudent, setFaceStudent] = useState(null)
+  const [historyStudent, setHistoryStudent] = useState(null)
 
   const loadStudents = useCallback(async (queryParams) => {
     setLoading(true)
@@ -85,6 +91,15 @@ export default function StudentsPage({ onStudentsChanged }) {
       })
     }, 150)
     return () => clearTimeout(timer)
+  }, [search, departmentFilter, semesterFilter, sectionFilter, loadStudents])
+
+  const refreshCurrent = useCallback(() => {
+    loadStudents({
+      search,
+      department: departmentFilter,
+      semester: semesterFilter,
+      section: sectionFilter,
+    })
   }, [search, departmentFilter, semesterFilter, sectionFilter, loadStudents])
 
   const openCreateModal = () => {
@@ -119,12 +134,7 @@ export default function StudentsPage({ onStudentsChanged }) {
     }
 
     closeFormModal()
-    await loadStudents({
-      search,
-      department: departmentFilter,
-      semester: semesterFilter,
-      section: sectionFilter,
-    })
+    refreshCurrent()
     onStudentsChanged?.()
   }
 
@@ -135,12 +145,7 @@ export default function StudentsPage({ onStudentsChanged }) {
       const res = await deleteStudent(studentToDelete.id)
       setFeedback({ type: 'success', message: res.message })
       setStudentToDelete(null)
-      await loadStudents({
-        search,
-        department: departmentFilter,
-        semester: semesterFilter,
-        section: sectionFilter,
-      })
+      refreshCurrent()
       onStudentsChanged?.()
     } catch (err) {
       setFeedback({
@@ -170,7 +175,6 @@ export default function StudentsPage({ onStudentsChanged }) {
 
   return (
     <div className="space-y-6">
-      {/* Feedback banner */}
       {feedback && (
         <AlertBanner
           type={feedback.type}
@@ -204,11 +208,11 @@ export default function StudentsPage({ onStudentsChanged }) {
           tone="default"
         />
         <StatCard
-          label="Face Profiles"
+          label="Face Profiles Ready"
           value={`${faceReadyCount} / ${students.length}`}
-          helper="Biometric capture scheduled for Phase 2"
+          helper="OpenCV LBPH face samples enrolled"
           icon={ScanFace}
-          tone="warning"
+          tone={faceReadyCount > 0 ? 'success' : 'warning'}
         />
       </section>
 
@@ -217,7 +221,6 @@ export default function StudentsPage({ onStudentsChanged }) {
         className="overflow-hidden rounded-xl border border-slate-200/85 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
         aria-labelledby="students-directory-heading"
       >
-        {/* Header & primary action */}
         <div className="flex flex-col gap-4 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
             <h2
@@ -227,10 +230,7 @@ export default function StudentsPage({ onStudentsChanged }) {
               Registered Students
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              All records are loaded and saved directly in SQLite via{' '}
-              <code className="rounded bg-slate-100 px-1 py-0.5 text-[11px] text-slate-700">
-                /api/students
-              </code>
+              Manage records, enroll webcam face samples, and view individual attendance histories
             </p>
           </div>
 
@@ -238,14 +238,7 @@ export default function StudentsPage({ onStudentsChanged }) {
             <button
               id="refresh-students-btn"
               type="button"
-              onClick={() =>
-                loadStudents({
-                  search,
-                  department: departmentFilter,
-                  semester: semesterFilter,
-                  section: sectionFilter,
-                })
-              }
+              onClick={refreshCurrent}
               disabled={loading}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"
             >
@@ -349,22 +342,21 @@ export default function StudentsPage({ onStudentsChanged }) {
                 <th className="px-5 py-3 sm:px-6">Student &amp; Email</th>
                 <th className="px-3 py-3">Roll No.</th>
                 <th className="px-3 py-3">Department</th>
-                <th className="px-3 py-3">Semester</th>
-                <th className="px-3 py-3">Section</th>
-                <th className="px-3 py-3">Face Data</th>
+                <th className="px-3 py-3">Sem / Sec</th>
+                <th className="px-3 py-3">Face Profile</th>
                 <th className="px-5 py-3 text-right sm:px-6">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading && students.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center text-xs text-slate-500">
+                  <td colSpan={6} className="px-6 py-12 text-center text-xs text-slate-500">
                     Loading registered students from SQLite…
                   </td>
                 </tr>
               ) : students.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-14 text-center">
+                  <td colSpan={6} className="px-6 py-14 text-center">
                     <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
                       <Users className="h-5 w-5" />
                     </div>
@@ -430,43 +422,60 @@ export default function StudentsPage({ onStudentsChanged }) {
                       {student.department}
                     </td>
                     <td className="px-3 py-3.5 text-xs text-slate-600 tabular-nums whitespace-nowrap">
-                      Sem {student.semester}
-                    </td>
-                    <td className="px-3 py-3.5 whitespace-nowrap">
-                      <span className="inline-flex h-6 min-w-[28px] items-center justify-center rounded-md border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700">
-                        {student.section}
-                      </span>
+                      Sem {student.semester} · <span className="font-semibold">{student.section}</span>
                     </td>
                     <td className="px-3 py-3.5 whitespace-nowrap">
                       <StatusBadge
                         variant={student.face_registered ? 'online' : 'pending'}
-                        label={student.face_registered ? 'Enrolled' : 'Pending'}
+                        label={
+                          student.face_registered
+                            ? `Enrolled (${student.face_sample_count || 1})`
+                            : 'Pending'
+                        }
                         showDot
                       />
                     </td>
                     <td className="px-5 py-3.5 text-right whitespace-nowrap sm:px-6">
                       <div className="inline-flex items-center gap-1.5">
                         <button
+                          id={`face-student-${student.id}`}
+                          type="button"
+                          onClick={() => setFaceStudent(student)}
+                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100"
+                          title={`Register face for ${student.full_name}`}
+                        >
+                          <Camera className="h-3.5 w-3.5" />
+                          <span>Face</span>
+                        </button>
+                        <button
+                          id={`history-student-${student.id}`}
+                          type="button"
+                          onClick={() => setHistoryStudent(student)}
+                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                          title={`Attendance history for ${student.full_name}`}
+                        >
+                          <History className="h-3.5 w-3.5" />
+                          <span className="hidden xl:inline">History</span>
+                        </button>
+                        <button
                           id={`edit-student-${student.id}`}
                           type="button"
                           onClick={() => openEditModal(student)}
-                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
                           aria-label={`Edit ${student.full_name}`}
                           title={`Edit ${student.full_name}`}
                         >
                           <Pencil className="h-3.5 w-3.5" />
-                          <span className="hidden 2xl:inline">Edit</span>
                         </button>
                         <button
                           id={`delete-student-${student.id}`}
                           type="button"
                           onClick={() => setStudentToDelete(student)}
-                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700"
+                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-200 bg-white px-2 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50"
                           aria-label={`Delete ${student.full_name}`}
                           title={`Delete ${student.full_name}`}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
-                          <span className="hidden 2xl:inline">Delete</span>
                         </button>
                       </div>
                     </td>
@@ -477,18 +486,16 @@ export default function StudentsPage({ onStudentsChanged }) {
           </table>
         </div>
 
-        {/* Footer count summary */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/50 px-5 py-3 text-xs text-slate-500 sm:px-6">
           <span className="tabular-nums">
             Showing <strong className="font-semibold text-slate-700">{students.length}</strong> of{' '}
             <strong className="font-semibold text-slate-700">{totalRegistered}</strong> registered
             students
           </span>
-          <span>Live SQLite persistence</span>
+          <span>Live SQLite persistence + OpenCV face profiles</span>
         </div>
       </section>
 
-      {/* Register / Edit modal */}
       <StudentFormModal
         key={modalState.key}
         isOpen={modalState.open}
@@ -498,12 +505,25 @@ export default function StudentsPage({ onStudentsChanged }) {
         onSubmit={handleFormSubmit}
       />
 
-      {/* Delete confirmation modal */}
       <DeleteConfirmModal
         student={studentToDelete}
         deleting={deleting}
         onCancel={() => !deleting && setStudentToDelete(null)}
         onConfirm={handleConfirmDelete}
+      />
+
+      <FaceCaptureModal
+        student={faceStudent}
+        onClose={() => setFaceStudent(null)}
+        onUpdated={() => {
+          refreshCurrent()
+          onStudentsChanged?.()
+        }}
+      />
+
+      <StudentHistoryModal
+        student={historyStudent}
+        onClose={() => setHistoryStudent(null)}
       />
     </div>
   )
