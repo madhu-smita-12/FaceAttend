@@ -1,3 +1,4 @@
+
 from flask import Blueprint, Response, current_app, jsonify, request
 
 from services.attendance_service import (
@@ -6,6 +7,7 @@ from services.attendance_service import (
     AttendanceValidationError,
     create_course,
     delete_attendance_record,
+    delete_course,
     export_attendance_csv,
     get_daily_attendance_report,
     get_monthly_attendance_report,
@@ -13,6 +15,7 @@ from services.attendance_service import (
     list_courses_and_sessions,
     mark_attendance,
     update_attendance_record,
+    update_course,
     update_session_status,
 )
 from services.auth_service import require_auth
@@ -24,7 +27,6 @@ attendance_bp = Blueprint("attendance", __name__, url_prefix="/api")
 @attendance_bp.get("/attendance/")
 @require_auth
 def get_attendance():
-    """Return filterable attendance records with separate date and time values."""
     search = request.args.get("search", "").strip()
     status = request.args.get("status", "all").strip().lower()
     date = request.args.get("date", "").strip()
@@ -50,7 +52,6 @@ def get_attendance():
 @attendance_bp.post("/attendance/mark")
 @require_auth
 def mark():
-    """Mark attendance for a student with strict duplicate-day protection."""
     payload = request.get_json(silent=True)
     if not isinstance(payload, dict):
         return jsonify({"error": "Invalid JSON payload."}), 400
@@ -81,33 +82,25 @@ def mark():
             confidence=payload.get("confidence"),
             attendance_date=payload.get("date"),
         )
-        return (
-            jsonify(
-                {
-                    "message": (
-                        f"Attendance marked as {record['status']} for {record['student_name']} "
-                        f"({record['roll_number']}) at {record['marked_time']}."
-                    ),
-                    "record": record,
-                }
+        return jsonify({
+            "message": (
+                f"Attendance marked as {record['status']} for "
+                f"{record['student_name']} ({record['roll_number']}) "
+                f"at {record['marked_time']}."
             ),
-            201,
-        )
+            "record": record,
+        }), 201
+
     except AttendanceValidationError as exc:
         return jsonify({"error": str(exc)}), 400
     except AttendanceNotFoundError as exc:
         return jsonify({"error": str(exc)}), 404
     except AttendanceDuplicateError as exc:
-        return (
-            jsonify(
-                {
-                    "error": exc.message,
-                    "duplicate": True,
-                    "existing_record": exc.existing_record,
-                }
-            ),
-            409,
-        )
+        return jsonify({
+            "error": exc.message,
+            "duplicate": True,
+            "existing_record": exc.existing_record,
+        }), 409
 
 
 @attendance_bp.put("/attendance/<int:record_id>")
@@ -120,7 +113,10 @@ def edit_attendance(record_id: int):
             record_id,
             payload.get("status", ""),
         )
-        return jsonify({"message": "Attendance status updated.", "record": record}), 200
+        return jsonify({
+            "message": "Attendance status updated.",
+            "record": record,
+        }), 200
     except AttendanceValidationError as exc:
         return jsonify({"error": str(exc)}), 400
     except AttendanceNotFoundError as exc:
@@ -131,8 +127,13 @@ def edit_attendance(record_id: int):
 @require_auth
 def remove_attendance(record_id: int):
     try:
-        result = delete_attendance_record(current_app.config["DATABASE_PATH"], record_id)
-        return jsonify({"message": "Attendance record deleted.", **result}), 200
+        result = delete_attendance_record(
+            current_app.config["DATABASE_PATH"], record_id
+        )
+        return jsonify({
+            "message": "Attendance record deleted.",
+            **result,
+        }), 200
     except AttendanceNotFoundError as exc:
         return jsonify({"error": str(exc)}), 404
 
@@ -142,6 +143,7 @@ def remove_attendance(record_id: int):
 def daily_report():
     target_date = request.args.get("date", "").strip()
     session_id = request.args.get("session_id", "all").strip()
+
     data = get_daily_attendance_report(
         current_app.config["DATABASE_PATH"],
         target_date=target_date,
@@ -155,6 +157,7 @@ def daily_report():
 def monthly_report():
     month = request.args.get("month", "").strip()
     course_id = request.args.get("course_id", "all").strip()
+
     data = get_monthly_attendance_report(
         current_app.config["DATABASE_PATH"],
         month=month,
@@ -174,12 +177,19 @@ def export_csv():
         month=request.args.get("month", "").strip(),
         course_id=request.args.get("course_id", "all").strip(),
     )
+
     csv_text = export_attendance_csv(result["records"])
-    filename = f"faceattend_attendance_{request.args.get('date') or request.args.get('month') or 'all'}.csv"
+    filename = (
+        f"faceattend_attendance_"
+        f"{request.args.get('date') or request.args.get('month') or 'all'}.csv"
+    )
+
     return Response(
         csv_text,
         mimetype="text/csv",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"'
+        },
     )
 
 
@@ -194,26 +204,77 @@ def get_courses():
 @require_auth
 def add_course():
     payload = request.get_json(silent=True) or {}
+
     try:
-        course = create_course(current_app.config["DATABASE_PATH"], payload)
-        return jsonify({"message": f"Course {course['course_code']} created.", "course": course}), 201
+        course = create_course(
+            current_app.config["DATABASE_PATH"], payload
+        )
+        return jsonify({
+            "message": f"Course {course['course_code']} created.",
+            "course": course,
+        }), 201
     except AttendanceValidationError as exc:
         return jsonify({"error": str(exc)}), 400
     except AttendanceDuplicateError as exc:
         return jsonify({"error": exc.message}), 409
 
 
+@attendance_bp.put("/courses/<int:course_id>")
+@require_auth
+def edit_course(course_id: int):
+    payload = request.get_json(silent=True) or {}
+
+    try:
+        course = update_course(
+            current_app.config["DATABASE_PATH"],
+            course_id,
+            payload,
+        )
+        return jsonify({
+            "message": "Course updated successfully.",
+            "course": course,
+        }), 200
+    except AttendanceValidationError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except AttendanceNotFoundError as exc:
+        return jsonify({"error": str(exc)}), 404
+    except AttendanceDuplicateError as exc:
+        return jsonify({"error": exc.message}), 409
+
+
+@attendance_bp.delete("/courses/<int:course_id>")
+@require_auth
+def remove_course(course_id: int):
+    try:
+        result = delete_course(
+            current_app.config["DATABASE_PATH"],
+            course_id,
+        )
+        return jsonify({
+            "message": "Course deleted successfully.",
+            **result,
+        }), 200
+    except AttendanceValidationError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except AttendanceNotFoundError as exc:
+        return jsonify({"error": str(exc)}), 404
+
+
 @attendance_bp.put("/sessions/<int:session_id>/status")
 @require_auth
 def change_session_status(session_id: int):
     payload = request.get_json(silent=True) or {}
+
     try:
         session = update_session_status(
             current_app.config["DATABASE_PATH"],
             session_id,
             str(payload.get("status", "")).strip().lower(),
         )
-        return jsonify({"message": "Session status updated.", "session": session}), 200
+        return jsonify({
+            "message": "Session status updated.",
+            "session": session,
+        }), 200
     except AttendanceValidationError as exc:
         return jsonify({"error": str(exc)}), 400
     except AttendanceNotFoundError as exc:

@@ -265,6 +265,7 @@ export function getAttendanceExportUrl({ search = '', status = 'all', date = '',
 }
 
 // --- Courses & Sessions ---
+// --- Courses & Sessions ---
 export async function getCourses() {
   return fetchJson('/api/courses')
 }
@@ -273,6 +274,19 @@ export async function createCourse(courseData) {
   return fetchJson('/api/courses', {
     method: 'POST',
     body: JSON.stringify(courseData),
+  })
+}
+
+export async function updateCourse(courseId, courseData) {
+  return fetchJson(`/api/courses/${courseId}`, {
+    method: 'PUT',
+    body: JSON.stringify(courseData),
+  })
+}
+
+export async function deleteCourse(courseId) {
+  return fetchJson(`/api/courses/${courseId}`, {
+    method: 'DELETE',
   })
 }
 

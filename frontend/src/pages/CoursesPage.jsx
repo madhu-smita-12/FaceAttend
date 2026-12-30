@@ -1,11 +1,21 @@
 
 import { useCallback, useEffect, useState } from 'react'
-import { BookOpen, Clock, MapPin, Plus } from 'lucide-react'
+import {
+  BookOpen,
+  Clock,
+  MapPin,
+  Plus,
+  Pencil,
+  Trash2,
+  X,
+} from 'lucide-react'
 import AlertBanner from '../components/common/AlertBanner'
 import StatusBadge from '../components/common/StatusBadge'
 import {
   createCourse,
+  deleteCourse,
   getCourses,
+  updateCourse,
   updateSessionStatus,
 } from '../services/api'
 
@@ -26,8 +36,10 @@ export default function CoursesPage({ onUpdated }) {
   const [feedback, setFeedback] = useState(null)
 
   const [showForm, setShowForm] = useState(false)
+  const [editingCourseId, setEditingCourseId] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [updatingSession, setUpdatingSession] = useState(null)
+  const [deletingCourseId, setDeletingCourseId] = useState(null)
   const [form, setForm] = useState(initialForm)
 
   const loadData = useCallback(async () => {
@@ -49,35 +61,99 @@ export default function CoursesPage({ onUpdated }) {
     loadData()
   }, [loadData])
 
+  const resetForm = () => {
+    setForm(initialForm)
+    setEditingCourseId(null)
+    setShowForm(false)
+  }
+
   const handleCreate = async (event) => {
     event.preventDefault()
 
     setSubmitting(true)
     setFeedback(null)
 
+    const courseData = {
+      ...form,
+      semester: Number(form.semester),
+    }
+
     try {
-      const response = await createCourse({
-        ...form,
-        semester: Number(form.semester),
-      })
+      const response = editingCourseId
+        ? await updateCourse(editingCourseId, courseData)
+        : await createCourse(courseData)
 
       setFeedback({
         type: 'success',
-        message: response.message || 'Course created successfully.',
+        message:
+          response.message ||
+          (editingCourseId
+            ? 'Course updated successfully.'
+            : 'Course created successfully.'),
       })
 
-      setForm(initialForm)
-      setShowForm(false)
+      resetForm()
+      await loadData()
+      onUpdated?.()
+    } catch (error) {
+      setFeedback({
+        type: 'error',
+        message: error.message || 'Could not save course.',
+      })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleEdit = (course) => {
+    setForm({
+      course_code: course.course_code || '',
+      course_name: course.course_name || '',
+      faculty_name: course.faculty_name || '',
+      department: course.department || 'Computer Science',
+      semester: Number(course.semester) || 5,
+      room_number: course.room_number || '',
+      schedule_time: course.schedule_time || '16:30 - 17:30',
+    })
+
+    setEditingCourseId(course.id)
+    setShowForm(true)
+    setFeedback(null)
+
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const handleDelete = async (course) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete ${course.course_code} - ${course.course_name}?`
+    )
+
+    if (!confirmed) return
+
+    setDeletingCourseId(course.id)
+    setFeedback(null)
+
+    try {
+      const response = await deleteCourse(course.id)
+
+      setFeedback({
+        type: 'success',
+        message: response.message || 'Course deleted successfully.',
+      })
+
+      if (editingCourseId === course.id) {
+        resetForm()
+      }
 
       await loadData()
       onUpdated?.()
     } catch (error) {
       setFeedback({
         type: 'error',
-        message: error.message || 'Could not create course.',
+        message: error.message || 'Could not delete course.',
       })
     } finally {
-      setSubmitting(false)
+      setDeletingCourseId(null)
     }
   }
 
@@ -109,8 +185,6 @@ export default function CoursesPage({ onUpdated }) {
 
   return (
     <div className="space-y-5">
-
-      {/* Feedback */}
       {feedback && (
         <AlertBanner
           type={feedback.type}
@@ -132,19 +206,27 @@ export default function CoursesPage({ onUpdated }) {
 
         <button
           type="button"
-          onClick={() => setShowForm((previous) => !previous)}
+          onClick={() => {
+            if (showForm) {
+              resetForm()
+            } else {
+              setForm(initialForm)
+              setEditingCourseId(null)
+              setShowForm(true)
+            }
+          }}
           className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
         >
-          <Plus className="h-4 w-4" />
+          {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
           {showForm ? 'Close Form' : 'Add Course'}
         </button>
       </div>
 
-      {/* Add course form */}
+      {/* Add / Edit course form */}
       {showForm && (
         <section className="rounded-xl border border-slate-200 bg-white p-5">
           <h2 className="mb-4 text-sm font-bold text-slate-900">
-            Add New Course
+            {editingCourseId ? 'Edit Course Details' : 'Add New Course'}
           </h2>
 
           <form onSubmit={handleCreate} className="space-y-4">
@@ -158,10 +240,7 @@ export default function CoursesPage({ onUpdated }) {
                   placeholder="Example: CS310"
                   value={form.course_code}
                   onChange={(event) =>
-                    setForm({
-                      ...form,
-                      course_code: event.target.value,
-                    })
+                    setForm({ ...form, course_code: event.target.value })
                   }
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
                 />
@@ -176,10 +255,7 @@ export default function CoursesPage({ onUpdated }) {
                   placeholder="Enter course name"
                   value={form.course_name}
                   onChange={(event) =>
-                    setForm({
-                      ...form,
-                      course_name: event.target.value,
-                    })
+                    setForm({ ...form, course_name: event.target.value })
                   }
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
                 />
@@ -194,10 +270,7 @@ export default function CoursesPage({ onUpdated }) {
                   placeholder="Enter faculty name"
                   value={form.faculty_name}
                   onChange={(event) =>
-                    setForm({
-                      ...form,
-                      faculty_name: event.target.value,
-                    })
+                    setForm({ ...form, faculty_name: event.target.value })
                   }
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
                 />
@@ -212,10 +285,7 @@ export default function CoursesPage({ onUpdated }) {
                   placeholder="Example: LH-205"
                   value={form.room_number}
                   onChange={(event) =>
-                    setForm({
-                      ...form,
-                      room_number: event.target.value,
-                    })
+                    setForm({ ...form, room_number: event.target.value })
                   }
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
                 />
@@ -230,10 +300,7 @@ export default function CoursesPage({ onUpdated }) {
                   placeholder="16:30 - 17:30"
                   value={form.schedule_time}
                   onChange={(event) =>
-                    setForm({
-                      ...form,
-                      schedule_time: event.target.value,
-                    })
+                    setForm({ ...form, schedule_time: event.target.value })
                   }
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
                 />
@@ -246,10 +313,7 @@ export default function CoursesPage({ onUpdated }) {
                 <select
                   value={form.semester}
                   onChange={(event) =>
-                    setForm({
-                      ...form,
-                      semester: Number(event.target.value),
-                    })
+                    setForm({ ...form, semester: Number(event.target.value) })
                   }
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
                 >
@@ -268,15 +332,16 @@ export default function CoursesPage({ onUpdated }) {
                 disabled={submitting}
                 className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
               >
-                {submitting ? 'Saving...' : 'Create Course'}
+                {submitting
+                  ? 'Saving...'
+                  : editingCourseId
+                    ? 'Update Course'
+                    : 'Create Course'}
               </button>
 
               <button
                 type="button"
-                onClick={() => {
-                  setShowForm(false)
-                  setForm(initialForm)
-                }}
+                onClick={resetForm}
                 className="rounded-lg border border-slate-200 px-5 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
               >
                 Cancel
@@ -341,10 +406,7 @@ export default function CoursesPage({ onUpdated }) {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <StatusBadge
-                    variant={session.status}
-                    showDot
-                  />
+                  <StatusBadge variant={session.status} showDot />
 
                   <select
                     value={session.status}
@@ -366,7 +428,7 @@ export default function CoursesPage({ onUpdated }) {
         )}
       </section>
 
-      {/* Course list */}
+      {/* All courses */}
       <section>
         <div className="mb-3 flex items-center justify-between">
           <div>
@@ -424,6 +486,28 @@ export default function CoursesPage({ onUpdated }) {
                   </p>
 
                   <p>Semester {course.semester}</p>
+                </div>
+
+                {/* Edit and Delete actions */}
+                <div className="mt-4 flex gap-2 border-t border-slate-100 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => handleEdit(course)}
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Edit
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(course)}
+                    disabled={deletingCourseId === course.id}
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {deletingCourseId === course.id ? 'Deleting...' : 'Delete'}
+                  </button>
                 </div>
               </div>
             ))}
